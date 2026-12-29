@@ -1,5 +1,51 @@
 // Tony001a01.cpp
 
+// B-Hermsdorf BlckGpuBxWin 
+
+/*
+Directory: D:\wulf\economics\games\extensive\completeInformation\game - theory - cpp\Tony001a01
+
+
+Mode                 LastWriteTime         Length Name
+----                 ------------ - ------ ----
+d---- - 29 / 12 / 2026     14:05                Tony001a01
+d---- - 29 / 12 / 2026     14 : 05                x64
+- a----        28 / 12 / 2026     21 : 27            395 framework.h
+- a----        28 / 12 / 2026     21 : 44            505 GameText.h
+- a----        28 / 12 / 2026     22 : 12           2307 PlayerDialog.cpp
+- a----        28 / 12 / 2026     21 : 40            101 PlayerDialog.h
+- a----        28 / 12 / 2026     22 : 14            578 Players.h
+- a----        28 / 12 / 2026     22 : 05           1080 resource.h
+- a----        28 / 12 / 2026     14 : 13          46227 small.ico
+- a----        28 / 12 / 2026     21 : 27            313 targetver.h
+- a----        28 / 12 / 2026     22 : 05          98744 Tony001a01.aps
+- a----        29 / 12 / 2026     13 : 54           5509 Tony001a01.cpp
+- a----        28 / 12 / 2026     21 : 27             39 Tony001a01.h
+- a----        28 / 12 / 2026     14 : 13          46227 Tony001a01.ico
+- a----        28 / 12 / 2026     22 : 05           9854 Tony001a01.rc
+- a----        28 / 12 / 2026     21 : 27           1447 Tony001a01.sln
+- a----        28 / 12 / 2026     22 : 14           6963 Tony001a01.vcxproj
+- a----        28 / 12 / 2026     22 : 14           2120 Tony001a01.vcxproj.filters
+- a----        28 / 12 / 2026     21 : 27            168 Tony001a01.vcxproj.user
+
+
+
+Device Name	BlckGpuBxWin
+Processor	Intel(R) Core(TM) Ultra 9 285K   3.70 GHz
+Installed RAM	64.0 GB(63.4 GB usable)
+Storage	5.46 TB HDD TOSHIBA HDWE160, 5.46 TB HDD TOSHIBA HDWE160, 1.82 TB SSD CT2000T700SSD3
+Graphics Card	NVIDIA GeForce RTX 2070 (8 GB), Intel(R) Graphics(128 MB)
+Device ID	51434162 - 11A1 - 4D9C - BD8D - E38D4EC80494
+Product ID	00331 - 20092 - 95922 - AA896
+System Type	64 - bit operating system, x64 - based processor
+Pen and touch	No pen or touch input is available for this display
+
+
+Edition	Windows 10 Pro
+Version	22H2
+Installed on  xxxxxx	17 / xxxxxx 02 /  xxxxxx 2025
+OS Build	19045.6466
+*/
 
 // 202612291353    a game with two or more players
 // 202612290013     git ganes    since hours
