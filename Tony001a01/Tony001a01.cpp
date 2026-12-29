@@ -3,8 +3,11 @@
 // B-Hermsdorf BlckGpuBxWin 
 
 /*
-Directory: D:\wulf\economics\games\extensive\completeInformation\game - theory - cpp\Tony001a01
 
+202612291433    game tree 
+
+
+Directory: D:\wulf\economics\games\extensive\completeInformation\game - theory - cpp\Tony001a01
 
 Mode                 LastWriteTime         Length Name
 ----                 ------------ - ------ ----
