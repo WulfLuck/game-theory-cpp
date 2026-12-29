@@ -1,3 +1,5 @@
+// Tree.h : include file for the tree data structure
+
 #pragma once
 #include <string>
 #include <vector>

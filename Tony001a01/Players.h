@@ -1,3 +1,5 @@
+//Players.h : include file for the player dialog
+
 #pragma once
 #include <ostream>
 #include <string>
@@ -16,4 +18,3 @@ inline void writePlayersCsv(std::ostream& out, const std::vector<std::string>& n
         out << "\"\n";
     }
 }
-#pragma once

@@ -7,30 +7,34 @@
 202612291433    game tree 
 
 
-Directory: D:\wulf\economics\games\extensive\completeInformation\game - theory - cpp\Tony001a01
+PS D:\wulf\economics\games\extensive\completeInformation\game-theory-cpp\Tony001a01> dir
+
+
+    Directory: D:\wulf\economics\games\extensive\completeInformation\game-theory-cpp\Tony001a01
+
 
 Mode                 LastWriteTime         Length Name
-----                 ------------ - ------ ----
-d---- - 29 / 12 / 2026     14:05                Tony001a01
-d---- - 29 / 12 / 2026     14 : 05                x64
-- a----        28 / 12 / 2026     21 : 27            395 framework.h
-- a----        28 / 12 / 2026     21 : 44            505 GameText.h
-- a----        28 / 12 / 2026     22 : 12           2307 PlayerDialog.cpp
-- a----        28 / 12 / 2026     21 : 40            101 PlayerDialog.h
-- a----        28 / 12 / 2026     22 : 14            578 Players.h
-- a----        28 / 12 / 2026     22 : 05           1080 resource.h
-- a----        28 / 12 / 2026     14 : 13          46227 small.ico
-- a----        28 / 12 / 2026     21 : 27            313 targetver.h
-- a----        28 / 12 / 2026     22 : 05          98744 Tony001a01.aps
-- a----        29 / 12 / 2026     13 : 54           5509 Tony001a01.cpp
-- a----        28 / 12 / 2026     21 : 27             39 Tony001a01.h
-- a----        28 / 12 / 2026     14 : 13          46227 Tony001a01.ico
-- a----        28 / 12 / 2026     22 : 05           9854 Tony001a01.rc
-- a----        28 / 12 / 2026     21 : 27           1447 Tony001a01.sln
-- a----        28 / 12 / 2026     22 : 14           6963 Tony001a01.vcxproj
-- a----        28 / 12 / 2026     22 : 14           2120 Tony001a01.vcxproj.filters
-- a----        28 / 12 / 2026     21 : 27            168 Tony001a01.vcxproj.user
-
+----                 -------------         ------ ----
+d-----        29/12/2026     18:17                Tony001a01
+d-----        29/12/2026     14:05                x64
+-a----        28/12/2026     21:27            395 framework.h
+-a----        28/12/2026     21:44            505 GameText.h
+-a----        29/12/2026     16:37           3329 PlayerDialog.cpp
+-a----        29/12/2026     16:40            278 PlayerDialog.h
+-a----        28/12/2026     22:14            578 Players.h
+-a----        28/12/2026     22:05           1080 resource.h
+-a----        28/12/2026     14:13          46227 small.ico
+-a----        28/12/2026     21:27            313 targetver.h
+-a----        28/12/2026     22:05          98744 Tony001a01.aps
+-a----        29/12/2026     17:52          10547 Tony001a01.cpp
+-a----        28/12/2026     21:27             39 Tony001a01.h
+-a----        28/12/2026     14:13          46227 Tony001a01.ico
+-a----        28/12/2026     22:05           9854 Tony001a01.rc
+-a----        28/12/2026     21:27           1447 Tony001a01.sln
+-a----        29/12/2026     15:08           6999 Tony001a01.vcxproj
+-a----        29/12/2026     15:08           2209 Tony001a01.vcxproj.filters
+-a----        28/12/2026     21:27            168 Tony001a01.vcxproj.user
+-a----        29/12/2026     16:54            740 Tree.h
 
 
 Device Name	BlckGpuBxWin
@@ -63,6 +67,10 @@ OS Build	19045.6466
 #include "PlayerDialog.h"
 #include "Tree.h"
 
+#include <commctrl.h>
+#pragma comment(lib, "comctl32.lib")
+#pragma comment(linker, "/manifestdependency:\"type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'\"")
+
 
 #define MAX_LOADSTRING 100
 
@@ -80,16 +88,36 @@ BOOL                InitInstance(HINSTANCE, int);
 LRESULT CALLBACK    WndProc(HWND, UINT, WPARAM, LPARAM);
 INT_PTR CALLBACK    About(HWND, UINT, WPARAM, LPARAM);
 
+// UTF-8 to wide text, so that umlauts display correctly
+static std::wstring widen(const std::string& s)
+{
+    int n = MultiByteToWideChar(CP_UTF8, 0, s.data(), (int)s.size(), nullptr, 0);
+    std::wstring w(n, L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, s.data(), (int)s.size(), &w[0], n);
+    return w;
+}
 
-// 202612291500    game tree
-
-// Asks which player moves first; returns 0 or 1.
+// One button per player; returns the index of the chosen one
 static int askFirstPlayer(HWND owner)
 {
-    int r = MessageBoxW(owner,
-        L"Which player moves first?\n\nYes = Player 1\nNo  = Player 2",
-        L"New game", MB_YESNO | MB_ICONQUESTION);
-    return (r == IDYES) ? 0 : 1;
+    std::vector<std::wstring> names;
+    for (const auto& p : gPlayers) names.push_back(widen(p));
+
+    std::vector<TASKDIALOG_BUTTON> buttons;
+    for (int i = 0; i < (int)names.size(); ++i)
+        buttons.push_back({ 100 + i, names[i].c_str() });
+
+    TASKDIALOGCONFIG cfg = {};
+    cfg.cbSize = sizeof(cfg);
+    cfg.hwndParent = owner;
+    cfg.pszWindowTitle = L"New game";
+    cfg.pszMainInstruction = L"Which player moves first?";
+    cfg.cButtons = (UINT)buttons.size();
+    cfg.pButtons = buttons.data();
+
+    int chosen = 100;
+    TaskDialogIndirect(&cfg, &chosen, nullptr, nullptr);
+    return chosen - 100;
 }
 
 
@@ -97,27 +125,19 @@ static void drawRoot(HDC dc, const std::vector<Node>& t, int x, int y)
 {
     if (t.empty()) return;              // no tree yet: draw nothing
     int p = t[0].player;
+    
     std::wstring s = (p >= 0 && p < (int)gPlayers.size())
-        ? std::wstring(gPlayers[p].begin(), gPlayers[p].end())
+        ? widen(gPlayers[p])
         : L"Player " + std::to_wstring(p + 1);
 
-    HGDIOBJ old = SelectObject(dc, GetStockObject(BLACK_PEN));
+    HGDIOBJ oldPen = SelectObject(dc, GetStockObject(BLACK_PEN));
+    HGDIOBJ oldBrush = SelectObject(dc, GetStockObject(BLACK_BRUSH));
     Ellipse(dc, x - 8, y - 8, x + 8, y + 8);
     TextOutW(dc, x + 14, y - 8, s.c_str(), (int)s.size());
-    SelectObject(dc, old);
-}
+    SelectObject(dc, oldBrush);
+    SelectObject(dc, oldPen);
 
-
-/*
-static void drawRoot(HDC dc, const std::vector<Node>& t, int x, int y)
-{
-    HGDIOBJ old = SelectObject(dc, GetStockObject(BLACK_PEN));
-    Ellipse(dc, x - 8, y - 8, x + 8, y + 8);
-    std::wstring s = L"Player " + std::to_wstring(t[0].player + 1);
-    TextOutW(dc, x + 14, y - 8, s.c_str(), (int)s.size());
-    SelectObject(dc, old);
 }
-*/
 
 
 int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
@@ -198,51 +218,31 @@ ATOM MyRegisterClass(HINSTANCE hInstance)
 //
 BOOL InitInstance(HINSTANCE hInstance, int nCmdShow)
 {
-   hInst = hInstance; // Store instance handle in our global variable
+    hInst = hInstance;
 
-   HWND hWnd = CreateWindowW(szWindowClass, szTitle, WS_OVERLAPPEDWINDOW,
-      CW_USEDEFAULT, 0, CW_USEDEFAULT, 0, nullptr, nullptr, hInstance, nullptr);
+    HWND hWnd = CreateWindowW(szWindowClass, szTitle, WS_OVERLAPPEDWINDOW,
+        CW_USEDEFAULT, 0, CW_USEDEFAULT, 0, nullptr, nullptr, hInstance, nullptr);
 
-   // 202612291551
-   /*
-      gPlayers = askPlayers(hInstance, hWnd);
-   if (gPlayers.empty()) {
-       return TRUE;
-   }
-   gTree = newTree(askFirstPlayer(hWnd));
-   */   
-   //
+    if (!hWnd)
+    {
+        return FALSE;
+    }
 
-   if (!hWnd)
-   {
-      return FALSE;
-   }
+    ShowWindow(hWnd, nCmdShow);                 // 1. main window
+    UpdateWindow(hWnd);
 
-   gPlayers = askPlayers(hInstance, hWnd);
-   if (gPlayers.empty()) {
-       ShowWindow(hWnd, nCmdShow);
-       UpdateWindow(hWnd);
-       return TRUE;
-   }
-   gTree = newTree(askFirstPlayer(hWnd));
+    MessageBoxW(hWnd, kGreeting, szTitle, MB_OK | MB_ICONINFORMATION);  // 2. greeting
 
-   ShowWindow(hWnd, nCmdShow);
-   UpdateWindow(hWnd);
+    gPlayers = askPlayers(hInstance, hWnd);     // 3. names and CSV
+    if (!gPlayers.empty())
+    {
+        gTree = newTree(askFirstPlayer(hWnd));   // 4. who moves first
+        InvalidateRect(hWnd, nullptr, TRUE);     // 5. repaint to show the root
+    }
 
-   MessageBoxW(hWnd, kGreeting, szTitle, MB_OK | MB_ICONINFORMATION);
-   gPlayers = askPlayers(hInstance, hWnd);
-   if (gPlayers.empty()) {
-       return TRUE;
-   }
-   gTree = newTree(askFirstPlayer(hWnd));
-
-
-
-   // addPlayers(hInstance, hWnd);
-
-
-   return TRUE;
+    return TRUE;
 }
+
 
 //
 //  FUNCTION: WndProc(HWND, UINT, WPARAM, LPARAM)

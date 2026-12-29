@@ -1,3 +1,5 @@
+// targetver.h : include file that defines the highest available Windows platform.
+
 #pragma once
 
 // // Including SDKDDKVer.h defines the highest available Windows platform.
