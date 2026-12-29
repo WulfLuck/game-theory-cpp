@@ -61,6 +61,7 @@ OS Build	19045.6466
 
 #include "GameText.h"
 #include "PlayerDialog.h"
+#include "Tree.h"
 
 
 #define MAX_LOADSTRING 100
@@ -75,6 +76,30 @@ ATOM                MyRegisterClass(HINSTANCE hInstance);
 BOOL                InitInstance(HINSTANCE, int);
 LRESULT CALLBACK    WndProc(HWND, UINT, WPARAM, LPARAM);
 INT_PTR CALLBACK    About(HWND, UINT, WPARAM, LPARAM);
+
+
+// 202612291500    game tree
+
+// Asks which player moves first; returns 0 or 1.
+static int askFirstPlayer(HWND owner)
+{
+    int r = MessageBoxW(owner,
+        L"Which player moves first?\n\nYes = Player 1\nNo  = Player 2",
+        L"New game", MB_YESNO | MB_ICONQUESTION);
+    return (r == IDYES) ? 0 : 1;
+}
+
+
+static void drawRoot(HDC dc, const std::vector<Node>& t, int x, int y)
+{
+    HGDIOBJ old = SelectObject(dc, GetStockObject(BLACK_PEN));
+    Ellipse(dc, x - 8, y - 8, x + 8, y + 8);
+    std::wstring s = L"Player " + std::to_wstring(t[0].player + 1);
+    TextOutW(dc, x + 14, y - 8, s.c_str(), (int)s.size());
+    SelectObject(dc, old);
+}
+
+
 
 int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
                      _In_opt_ HINSTANCE hPrevInstance,
@@ -210,6 +235,10 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
             PAINTSTRUCT ps;
             HDC hdc = BeginPaint(hWnd, &ps);
             // TODO: Add any drawing code that uses hdc here... done
+
+            std::vector<Node> tree = newTree(askFirstPlayer(hWnd));
+            drawRoot(hdc, tree, 100, 260);
+
             RECT rc;
             GetClientRect(hWnd, &rc);
             InflateRect(&rc, -20, -20);   // margin
