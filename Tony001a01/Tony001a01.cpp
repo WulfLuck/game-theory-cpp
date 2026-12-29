@@ -68,6 +68,11 @@ OS Build	19045.6466
 
 // Global Variables:
 HINSTANCE hInst;                                // current instance
+
+std::vector<std::string> gPlayers;
+std::vector<Node>        gTree;
+
+
 WCHAR szTitle[MAX_LOADSTRING];                  // The title bar text
 WCHAR szWindowClass[MAX_LOADSTRING];            // the main window class name
 
@@ -92,13 +97,28 @@ static int askFirstPlayer(HWND owner)
 
 static void drawRoot(HDC dc, const std::vector<Node>& t, int x, int y)
 {
+    int p = t[0].player;
+    std::wstring s = (p >= 0 && p < (int)gPlayers.size())
+        ? std::wstring(gPlayers[p].begin(), gPlayers[p].end())
+        : L"Player " + std::to_wstring(p + 1);
+
+    HGDIOBJ old = SelectObject(dc, GetStockObject(BLACK_PEN));
+    Ellipse(dc, x - 8, y - 8, x + 8, y + 8);
+    TextOutW(dc, x + 14, y - 8, s.c_str(), (int)s.size());
+    SelectObject(dc, old);
+}
+
+
+/*
+static void drawRoot(HDC dc, const std::vector<Node>& t, int x, int y)
+{
     HGDIOBJ old = SelectObject(dc, GetStockObject(BLACK_PEN));
     Ellipse(dc, x - 8, y - 8, x + 8, y + 8);
     std::wstring s = L"Player " + std::to_wstring(t[0].player + 1);
     TextOutW(dc, x + 14, y - 8, s.c_str(), (int)s.size());
     SelectObject(dc, old);
 }
-
+*/
 
 
 int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
@@ -183,6 +203,15 @@ BOOL InitInstance(HINSTANCE hInstance, int nCmdShow)
 
    HWND hWnd = CreateWindowW(szWindowClass, szTitle, WS_OVERLAPPEDWINDOW,
       CW_USEDEFAULT, 0, CW_USEDEFAULT, 0, nullptr, nullptr, hInstance, nullptr);
+
+   // 202612291551
+      gPlayers = askPlayers(hInstance, hWnd);
+   if (gPlayers.empty()) {
+       return TRUE;
+   }
+   gTree = newTree(askFirstPlayer(hWnd));
+      
+   //
 
    if (!hWnd)
    {
