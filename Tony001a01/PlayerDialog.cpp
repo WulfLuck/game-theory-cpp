@@ -42,7 +42,7 @@ static INT_PTR CALLBACK PlayerProc(HWND dlg, UINT msg, WPARAM wParam, LPARAM lPa
 }
 
 
-// 202306291536
+// 
 
 
 std::vector<std::string> askPlayers(HINSTANCE hInst, HWND owner)

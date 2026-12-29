@@ -6,5 +6,5 @@
 // Returns the names the user entered (empty if fewer than two).
 std::vector<std::string> askPlayers(HINSTANCE hInst, HWND owner);
 
-void addPlayers(HINSTANCE hInst, HWND owner);
-#pragma once
+//void addPlayers(HINSTANCE hInst, HWND owner);
+//#pragma once

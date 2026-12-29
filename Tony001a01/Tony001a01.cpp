@@ -68,13 +68,11 @@ OS Build	19045.6466
 
 // Global Variables:
 HINSTANCE hInst;                                // current instance
+WCHAR szTitle[MAX_LOADSTRING];                  // The title bar text
+WCHAR szWindowClass[MAX_LOADSTRING];            // the main window class name
 
 std::vector<std::string> gPlayers;
 std::vector<Node>        gTree;
-
-
-WCHAR szTitle[MAX_LOADSTRING];                  // The title bar text
-WCHAR szWindowClass[MAX_LOADSTRING];            // the main window class name
 
 // Forward declarations of functions included in this code module:
 ATOM                MyRegisterClass(HINSTANCE hInstance);
@@ -97,6 +95,7 @@ static int askFirstPlayer(HWND owner)
 
 static void drawRoot(HDC dc, const std::vector<Node>& t, int x, int y)
 {
+    if (t.empty()) return;              // no tree yet: draw nothing
     int p = t[0].player;
     std::wstring s = (p >= 0 && p < (int)gPlayers.size())
         ? std::wstring(gPlayers[p].begin(), gPlayers[p].end())
@@ -205,12 +204,13 @@ BOOL InitInstance(HINSTANCE hInstance, int nCmdShow)
       CW_USEDEFAULT, 0, CW_USEDEFAULT, 0, nullptr, nullptr, hInstance, nullptr);
 
    // 202612291551
+   /*
       gPlayers = askPlayers(hInstance, hWnd);
    if (gPlayers.empty()) {
        return TRUE;
    }
    gTree = newTree(askFirstPlayer(hWnd));
-      
+   */   
    //
 
    if (!hWnd)
@@ -218,11 +218,27 @@ BOOL InitInstance(HINSTANCE hInstance, int nCmdShow)
       return FALSE;
    }
 
+   gPlayers = askPlayers(hInstance, hWnd);
+   if (gPlayers.empty()) {
+       ShowWindow(hWnd, nCmdShow);
+       UpdateWindow(hWnd);
+       return TRUE;
+   }
+   gTree = newTree(askFirstPlayer(hWnd));
+
    ShowWindow(hWnd, nCmdShow);
    UpdateWindow(hWnd);
 
    MessageBoxW(hWnd, kGreeting, szTitle, MB_OK | MB_ICONINFORMATION);
-   addPlayers(hInstance, hWnd);
+   gPlayers = askPlayers(hInstance, hWnd);
+   if (gPlayers.empty()) {
+       return TRUE;
+   }
+   gTree = newTree(askFirstPlayer(hWnd));
+
+
+
+   // addPlayers(hInstance, hWnd);
 
 
    return TRUE;
@@ -265,8 +281,8 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
             HDC hdc = BeginPaint(hWnd, &ps);
             // TODO: Add any drawing code that uses hdc here... done
 
-            std::vector<Node> tree = newTree(askFirstPlayer(hWnd));
-            drawRoot(hdc, tree, 100, 260);
+            //std::vector<Node> tree = newTree(askFirstPlayer(hWnd));
+            drawRoot(hdc, gTree, 100, 260);
 
             RECT rc;
             GetClientRect(hWnd, &rc);
