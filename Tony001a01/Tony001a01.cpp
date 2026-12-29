@@ -1,3 +1,7 @@
+// Tony001a01.cpp
+
+
+// 202612291353    a game with two or more players
 // 202612290013     git ganes    since hours
 
 // Tony001a01.cpp : Defines the entry point for the application.
