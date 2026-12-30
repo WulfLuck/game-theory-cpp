@@ -1,5 +1,7 @@
 // Tony001a01.cpp
 
+// Wulf Luck   use.ai          2026 12 30
+
 // B-Hermsdorf BlckGpuBxWin 
 
 /*
@@ -79,6 +81,8 @@ HINSTANCE hInst;                                // current instance
 WCHAR szTitle[MAX_LOADSTRING];                  // The title bar text
 WCHAR szWindowClass[MAX_LOADSTRING];            // the main window class name
 
+// State built once, at startup, and read on every repaint.
+// gPlayers[i] is the name of player i; gTree[0] is the root node.
 std::vector<std::string> gPlayers;
 std::vector<Node>        gTree;
 
@@ -120,7 +124,8 @@ static int askFirstPlayer(HWND owner)
     return chosen - 100;
 }
 
-
+// Pure drawing: no state changes, safe to call on any repaint.
+// Returns immediately if the tree is not built yet.
 static void drawRoot(HDC dc, const std::vector<Node>& t, int x, int y)
 {
     if (t.empty()) return;              // no tree yet: draw nothing
@@ -179,7 +184,6 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
 }
 
 
-
 //
 //  FUNCTION: MyRegisterClass()
 //
@@ -216,6 +220,10 @@ ATOM MyRegisterClass(HINSTANCE hInstance)
 //        In this function, we save the instance handle in a global variable and
 //        create and display the main program window.
 //
+// Runs exactly once, before the message loop.
+// Order matters: the window must exist before the first dialog is shown,
+// and gTree must be filled before the window repaints, or WM_PAINT
+// will draw an empty tree.
 BOOL InitInstance(HINSTANCE hInstance, int nCmdShow)
 {
     hInst = hInstance;
@@ -231,13 +239,13 @@ BOOL InitInstance(HINSTANCE hInstance, int nCmdShow)
     ShowWindow(hWnd, nCmdShow);                 // 1. main window
     UpdateWindow(hWnd);
 
-    MessageBoxW(hWnd, kGreeting, szTitle, MB_OK | MB_ICONINFORMATION);  // 2. greeting
+    MessageBoxW(hWnd, kGreeting, szTitle, MB_OK | MB_ICONINFORMATION);  // 2. greeting  blocks until dismissed
 
     gPlayers = askPlayers(hInstance, hWnd);     // 3. names and CSV
     if (!gPlayers.empty())
     {
         gTree = newTree(askFirstPlayer(hWnd));   // 4. who moves first
-        InvalidateRect(hWnd, nullptr, TRUE);     // 5. repaint to show the root
+        InvalidateRect(hWnd, nullptr, TRUE);     // 5. repaint to show the root     asks Windows to repaint: WM_PAINT runs again
     }
 
     return TRUE;
@@ -275,7 +283,11 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
             }
         }
         break;
-    case WM_PAINT:
+
+        // Called by the message loop, many times, in no fixed order.
+        // No startup work belongs here: this runs again on every resize,
+        // uncover and InvalidateRect.
+        case WM_PAINT:
         {
             PAINTSTRUCT ps;
             HDC hdc = BeginPaint(hWnd, &ps);
