@@ -62,6 +62,14 @@ OS Build	19045.6466
 // Tony001a01.cpp : Defines the entry point for the application.
 //
 
+
+// Program flow
+//   wWinMain        : registers the class, calls InitInstance, then pumps messages
+//   InitInstance    : once -- window, greeting, players, tree
+//   WndProc         : many times -- WM_COMMAND for the menu, WM_PAINT to redraw
+
+
+
 #include "framework.h"
 #include "Tony001a01.h"
 
@@ -288,12 +296,16 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
         // No startup work belongs here: this runs again on every resize,
         // uncover and InvalidateRect.
         case WM_PAINT:
+            // Runs whenever Windows wants the window redrawn.
+            // Reads gTree; never builds it.
         {
             PAINTSTRUCT ps;
             HDC hdc = BeginPaint(hWnd, &ps);
             // TODO: Add any drawing code that uses hdc here... done
 
             //std::vector<Node> tree = newTree(askFirstPlayer(hWnd));
+            // Pure drawing: no state changes, safe to call on any repaint.
+            // Returns immediately if the tree is not built yet.
             drawRoot(hdc, gTree, 100, 260);
 
             RECT rc;
