@@ -74,10 +74,21 @@ OS Build	19045.6466
 #include "GameText.h"
 #include "PlayerDialog.h"
 #include "Tree.h"
+#include "Resource.h"
+#include "resource.h"
+
 
 #include <commctrl.h>
 #pragma comment(lib, "comctl32.lib")
 #pragma comment(linker, "/manifestdependency:\"type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'\"")
+
+#include <commdlg.h>
+#include <fstream>
+#include <sstream>
+#include <string>
+#include <vector>
+
+
 
 #define MAX_LOADSTRING 100
 
@@ -105,6 +116,27 @@ static std::wstring widen(const std::string& s)
     MultiByteToWideChar(CP_UTF8, 0, s.data(), (int)s.size(), &w[0], n);
     return w;
 }
+
+// Reads the "Number;Name" CSV written by writePlayersCsv
+static std::vector<std::string> readPlayersCsv(const std::wstring& file)
+{
+    std::vector<std::string> names;
+    std::ifstream in(file);
+    if (!in) return names;
+    std::string line;
+    std::getline(in, line);                      // header, may carry the BOM
+    while (std::getline(in, line)) {
+        auto semi = line.find(';');
+        if (semi == std::string::npos) continue;
+        std::string name = line.substr(semi + 1);
+        while (!name.empty() && (name.back() == '\r' || name.back() == '\n')) name.pop_back();
+        if (name.size() >= 2 && name.front() == '"' && name.back() == '"')
+            name = name.substr(1, name.size() - 2);
+        if (!name.empty()) names.push_back(name);
+    }
+    return names;
+}
+
 
 // One button per player; returns the index of the chosen one
 static int askFirstPlayer(HWND owner)
@@ -197,6 +229,33 @@ static void redraw(HWND hWnd)
 {
     InvalidateRect(hWnd, nullptr, TRUE);
     UpdateWindow(hWnd);          // forces WM_PAINT now, before the next question
+}
+
+
+
+
+// Open a players CSV and replace gPlayers with its names
+static void loadPlayersFromFile(HWND owner)
+{
+    wchar_t file[MAX_PATH] = L"";
+    OPENFILENAMEW ofn = {};
+    ofn.lStructSize = sizeof(ofn);
+    ofn.hwndOwner = owner;
+    ofn.lpstrFilter = L"CSV files\0players*.csv\0All CSV\0*.csv\0";
+    ofn.lpstrFile = file;
+    ofn.nMaxFile = MAX_PATH;
+    ofn.lpstrDefExt = L"csv";
+    ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST;
+    if (!GetOpenFileNameW(&ofn)) return;
+
+    std::vector<std::string> names = readPlayersCsv(file);   // the 2-column reader from before
+    if (names.size() < 2) {
+        MessageBoxW(owner, L"Not a players file (need at least two names).", L"Players", MB_OK);
+        return;
+    }
+    gPlayers = names;
+    gTree.clear();
+    redraw(owner);
 }
 
 
@@ -390,6 +449,38 @@ ATOM MyRegisterClass(HINSTANCE hInstance)
     return RegisterClassExW(&wcex);
 }
 
+
+// Offers saved player sets; returns the chosen file, or empty for "new players"
+static std::wstring choosePlayersFile(HWND owner)
+{
+    std::vector<std::wstring> files;
+    WIN32_FIND_DATAW fd;
+    HANDLE h = FindFirstFileW(L"players*.csv", &fd);
+    if (h != INVALID_HANDLE_VALUE) {
+        do files.push_back(fd.cFileName); while (FindNextFileW(h, &fd));
+        FindClose(h);
+    }
+    if (files.empty()) return L"";                // nothing to load: skip the question
+
+    std::vector<TASKDIALOG_BUTTON> buttons;
+    for (int i = 0; i < (int)files.size() && i < 9; ++i)
+        buttons.push_back({ 100 + i, files[i].c_str() });
+    buttons.push_back({ 199, L"New players" });
+
+    TASKDIALOGCONFIG cfg = {};
+    cfg.cbSize = sizeof(cfg);
+    cfg.hwndParent = owner;
+    cfg.pszWindowTitle = L"Players";
+    cfg.pszMainInstruction = L"Load a saved player set or enter new players?";
+    cfg.cButtons = (UINT)buttons.size();
+    cfg.pButtons = buttons.data();
+
+    int chosen = 199;
+    TaskDialogIndirect(&cfg, &chosen, nullptr, nullptr);
+    return (chosen >= 100 && chosen < 100 + (int)files.size()) ? files[chosen - 100] : L"";
+}
+
+
 //
 //   FUNCTION: InitInstance(HINSTANCE, int)
 //
@@ -421,7 +512,12 @@ BOOL InitInstance(HINSTANCE hInstance, int nCmdShow)
 
     MessageBoxW(hWnd, kGreeting, szTitle, MB_OK | MB_ICONINFORMATION);  // 2. greeting  blocks until dismissed
 
-    gPlayers = askPlayers(hInstance, hWnd);     // 3. names and CSV
+    std::wstring file = choosePlayersFile(hWnd);
+    if (!file.empty()) gPlayers = readPlayersCsv(file);
+    if (gPlayers.empty()) gPlayers = askPlayers(hInstance, hWnd);   // new players
+
+    //gPlayers = askPlayers(hInstance, hWnd);     // 3. names and CSV
+    
     if (!gPlayers.empty())
     {
         gTree = newTree(askFirstPlayer(hWnd));   // 4. who moves first
@@ -434,6 +530,31 @@ BOOL InitInstance(HINSTANCE hInstance, int nCmdShow)
     return TRUE;
 }
 
+/*
+// Open a players CSV and replace gPlayers with its names
+static void loadPlayersFromFile(HWND owner)
+{
+    wchar_t file[MAX_PATH] = L"";
+    OPENFILENAMEW ofn = {};
+    ofn.lStructSize = sizeof(ofn);
+    ofn.hwndOwner = owner;
+    ofn.lpstrFilter = L"CSV files\0players*.csv\0All CSV\0*.csv\0";
+    ofn.lpstrFile = file;
+    ofn.nMaxFile = MAX_PATH;
+    ofn.lpstrDefExt = L"csv";
+    ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST;
+    if (!GetOpenFileNameW(&ofn)) return;
+
+    std::vector<std::string> names = readPlayersCsv(file);   // the 2-column reader from before
+    if (names.size() < 2) {
+        MessageBoxW(owner, L"Not a players file (need at least two names).", L"Players", MB_OK);
+        return;
+    }
+    gPlayers = names;
+    gTree.clear();
+    redraw(owner);
+}
+*/
 
 //
 //  FUNCTION: WndProc(HWND, UINT, WPARAM, LPARAM)
@@ -458,6 +579,15 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
             case IDM_ABOUT:
                 DialogBox(hInst, MAKEINTRESOURCE(IDD_ABOUTBOX), hWnd, About);
                 break;
+            case ID_FILE_LOADPLAYERS:            // VS's name for the item
+                loadPlayersFromFile(hWnd);
+                if (!gPlayers.empty()) {
+                    gTree = newTree(askFirstPlayer(hWnd));
+                    buildNode(hWnd, 0);
+                    redraw(hWnd);
+                }
+                break;
+
             case IDM_EXIT:
                 DestroyWindow(hWnd);
                 break;
