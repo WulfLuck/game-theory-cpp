@@ -1,6 +1,6 @@
-// Tony001a01.cpp
 
-// Wulf Luck   use.ai          2026 12 30
+// Wulf Luck   use.ai         2027 0100    2026 12 30
+// Tony001a01.cpp
 
 // B-Hermsdorf BlckGpuBxWin 
 
@@ -69,8 +69,6 @@ OS Build	19045.6466
 //   WndProc         : many times -- WM_COMMAND for the menu, WM_PAINT to redraw
 
 
-
-
 #include "Tony001a01.h"
 
 #include "GameText.h"
@@ -80,7 +78,6 @@ OS Build	19045.6466
 #include <commctrl.h>
 #pragma comment(lib, "comctl32.lib")
 #pragma comment(linker, "/manifestdependency:\"type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'\"")
-
 
 #define MAX_LOADSTRING 100
 
@@ -132,24 +129,200 @@ static int askFirstPlayer(HWND owner)
     return chosen - 100;
 }
 
-// Pure drawing: no state changes, safe to call on any repaint.
-// Returns immediately if the tree is not built yet.
-static void drawRoot(HDC dc, const std::vector<Node>& t, int x, int y)
-{
-    if (t.empty()) return;              // no tree yet: draw nothing
-    int p = t[0].player;
-    
-    std::wstring s = (p >= 0 && p < (int)gPlayers.size())
-        ? widen(gPlayers[p])
-        : L"Player " + std::to_wstring(p + 1);
+// 20270101 16:20 pathes, labels, terminal nodes
 
-    HGDIOBJ oldPen = SelectObject(dc, GetStockObject(BLACK_PEN));
-    HGDIOBJ oldBrush = SelectObject(dc, GetStockObject(BLACK_BRUSH));
-    Ellipse(dc, x - 8, y - 8, x + 8, y + 8);
-    TextOutW(dc, x + 14, y - 8, s.c_str(), (int)s.size());
-    SelectObject(dc, oldBrush);
-    SelectObject(dc, oldPen);
+// ---- one-line text input, reusing the player dialog ----
+struct Input { std::wstring title, text; };
+
+static INT_PTR CALLBACK InputProc(HWND dlg, UINT msg, WPARAM wParam, LPARAM lParam)
+{
+    if (msg == WM_INITDIALOG) {
+        SetWindowLongPtrW(dlg, DWLP_USER, lParam);
+        SetWindowTextW(dlg, reinterpret_cast<Input*>(lParam)->title.c_str());
+        SetDlgItemTextW(dlg, IDOK, L"OK");
+        ShowWindow(GetDlgItem(dlg, -1), SW_HIDE);   // hides "Player name:"
+        return TRUE;
+    }
+    if (msg == WM_COMMAND && (LOWORD(wParam) == IDOK || LOWORD(wParam) == IDCANCEL)) {
+        if (LOWORD(wParam) == IDOK) {
+            wchar_t buf[100] = L"";
+            GetDlgItemTextW(dlg, IDC_NAME, buf, 100);
+            reinterpret_cast<Input*>(GetWindowLongPtrW(dlg, DWLP_USER))->text = buf;
+        }
+        EndDialog(dlg, LOWORD(wParam));     // IDOK or IDCANCEL, so the caller can tell
+        //EndDialog(dlg, 0);
+        return TRUE;
+    }
+    return FALSE;
 }
+
+// Returns false if the user pressed Cancel.
+static bool askText(HWND owner, const std::wstring& title, std::wstring& out)
+{
+    Input in{ title, L"" };
+    INT_PTR r = DialogBoxParamW(hInst, MAKEINTRESOURCEW(IDD_PLAYER), owner, InputProc,
+        reinterpret_cast<LPARAM>(&in));
+    out = in.text;
+    return r != 0;
+    //    return r == IDOK;
+}
+
+
+// Returns a player index, or -1 for "game ends here"
+static int askNext(HWND owner, const std::wstring& action)
+{
+    std::vector<std::wstring> names;
+    for (const auto& p : gPlayers) names.push_back(widen(p));
+    names.push_back(L"Game ends (enter payoffs)");
+
+    std::vector<TASKDIALOG_BUTTON> buttons;
+    for (int i = 0; i < (int)names.size(); ++i)
+        buttons.push_back({ 100 + i, names[i].c_str() });
+
+    std::wstring question = L"Who moves after \"" + action + L"\"?";
+    TASKDIALOGCONFIG cfg = {};
+    cfg.cbSize = sizeof(cfg);
+    cfg.hwndParent = owner;
+    cfg.pszMainInstruction = question.c_str();
+    cfg.cButtons = (UINT)buttons.size();
+    cfg.pButtons = buttons.data();
+
+    int chosen = 100;
+    TaskDialogIndirect(&cfg, &chosen, nullptr, nullptr);
+    int i = chosen - 100;
+    return (i >= 0 && i < (int)gPlayers.size()) ? i : -1;
+}
+
+static void redraw(HWND hWnd)
+{
+    InvalidateRect(hWnd, nullptr, TRUE);
+    UpdateWindow(hWnd);          // forces WM_PAINT now, before the next question
+}
+
+
+// Asks for all actions at node n, then builds each branch in turn
+static void buildNode(HWND owner, int n)
+{
+    std::wstring who = widen(gPlayers[gTree[n].player]);
+    std::wstring after = n == 0 ? L"" : L" after " + gTree[n].action;
+
+    std::vector<std::wstring> actions;
+    for (;;) {
+        std::wstring a;
+        if (!askText(owner, who + after + L": action "
+            + std::to_wstring(actions.size() + 1), a))
+            break;
+        if (!a.empty()) actions.push_back(a);
+        else break;
+    }
+    if (actions.empty()) return;
+
+    // create all children up front, so every action is in the tree before any payoff is asked
+    std::vector<int> kids;
+    for (const auto& a : actions) {
+        Node child;
+        child.parent = n;
+        child.action = a;
+        int c = (int)gTree.size();
+        gTree.push_back(child);
+        gTree[n].children.push_back(c);
+        kids.push_back(c);
+    }
+    redraw(owner);
+
+    // one round: who moves after each action
+    for (std::size_t i = 0; i < actions.size(); ++i)
+        gTree[kids[i]].player = askNext(owner, actions[i]);
+    redraw(owner);
+
+    // second round: payoffs for those that end the game
+    for (std::size_t i = 0; i < actions.size(); ++i) {
+        int c = kids[i];
+        if (gTree[c].player >= 0) continue;
+        for (const auto& p : gPlayers) {
+            std::wstring s;
+            wchar_t* end = nullptr;
+            long value = 0;
+            for (;;) {
+                if (!askText(owner, L"Payoff for " + widen(p) + L" after " + actions[i], s))
+                    goto descend;            // Cancel: leave the rest of this round
+                value = wcstol(s.c_str(), &end, 10);
+                if (!s.empty() && *end == L'\0') break;
+            }
+            gTree[c].payoff.push_back((int)value);
+        }
+    }
+descend:
+    redraw(owner);
+
+    // finally go down every branch that has a mover
+    for (int c : kids)
+        if (gTree[c].player >= 0) buildNode(owner, c);
+}
+
+
+// 20270101 16:26
+// Draws node n and everything below it; returns its x position
+static int drawNode(HDC dc, int n, int y, int& nextX)
+{
+    const Node& node = gTree[n];
+    std::vector<int> xs;
+    for (int c : node.children) xs.push_back(drawNode(dc, c, y + 100, nextX));
+
+    int x;
+    if (xs.empty()) { x = nextX; nextX += 260; }
+    else x = (xs.front() + xs.back()) / 2;
+
+    for (int i = 0; i < (int)xs.size(); ++i) {       // branches and labels
+        const std::wstring& a = gTree[node.children[i]].action;
+        MoveToEx(dc, x, y, nullptr);
+        LineTo(dc, xs[i], y + 100);
+
+        SIZE sz;
+        GetTextExtentPoint32W(dc, a.c_str(), (int)a.size(), &sz);
+        int midY = (y + y + 100) / 2;                // same height as before
+        if (i == 0)                                  // leftmost: label left of the line
+            TextOutW(dc, (x + xs[i]) / 2 - 6 - sz.cx, midY - 8, a.c_str(), (int)a.size());
+        else
+            TextOutW(dc, (x + xs[i]) / 2 + 6, midY - 8, a.c_str(), (int)a.size());
+    }
+
+
+    HGDIOBJ oldBrush = SelectObject(dc,
+        GetStockObject (n == 0 || node.player < 0 ? BLACK_BRUSH : WHITE_BRUSH));
+    
+    Ellipse(dc, x - 8, y - 8, x + 8, y + 8);
+    SelectObject(dc, oldBrush);
+
+    std::wstring s;
+    if (node.player >= 0) {
+        s = widen(gPlayers[node.player]);
+        TextOutW(dc, x + 14, y - 16, s.c_str(), (int)s.size());
+    }
+    
+    else if (!node.payoff.empty()) {
+        for (int v : node.payoff)
+            s += (s.empty() ? L"(" : L", ") + std::to_wstring(v);
+        s += L")";
+        TextOutW(dc, x - 20, y + 12, s.c_str(), (int)s.size());
+    }
+    return x;
+}
+
+
+// A single line naming the players in payoff order: (Alice, Bob) = (1, 2)
+static std::wstring payoffLegend()
+{
+    std::wstring s = L"Payoffs are ordered: (";
+    for (std::size_t i = 0; i < gPlayers.size(); ++i) {
+        if (i) s += L", ";
+        s += widen(gPlayers[i]);
+    }
+    s += L")";
+    return s;
+}
+
+
 
 // !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!! main window !!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
@@ -252,6 +425,9 @@ BOOL InitInstance(HINSTANCE hInstance, int nCmdShow)
     if (!gPlayers.empty())
     {
         gTree = newTree(askFirstPlayer(hWnd));   // 4. who moves first
+        buildNode(hWnd, 0);                      // 2027010 1633
+        redraw(hWnd);
+
         InvalidateRect(hWnd, nullptr, TRUE);     // 5. repaint to show the root     asks Windows to repaint: WM_PAINT runs again
     }
 
@@ -305,12 +481,22 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
             //std::vector<Node> tree = newTree(askFirstPlayer(hWnd));
             // Pure drawing: no state changes, safe to call on any repaint.
             // Returns immediately if the tree is not built yet.
-            drawRoot(hdc, gTree, 100, 260);
+            
+            // 20270101 16:31
+            if (!gTree.empty()) { int nextX = 260; drawNode(hdc, 0, 320, nextX);}
+            //drawRoot(hdc, gTree, 100, 260);
 
             RECT rc;
             GetClientRect(hWnd, &rc);
             InflateRect(&rc, -20, -20);   // margin
             DrawTextW(hdc, kHelp, -1, &rc, DT_LEFT | DT_WORDBREAK);
+
+            if (!gPlayers.empty()) {
+                std::wstring legend = payoffLegend();
+                RECT lr = rc;
+                lr.top = rc.bottom - 20;
+                DrawTextW(hdc, legend.c_str(), -1, &lr, DT_LEFT | DT_BOTTOM | DT_SINGLELINE);
+            }
 
 
             EndPaint(hWnd, &ps);
