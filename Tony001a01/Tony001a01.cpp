@@ -57,7 +57,7 @@ OS Build	19045.6466
 */
 
 // 202612291353    a game with two or more players
-// 202612290013     git ganes    since hours
+// 202612290013     git 
 
 // Tony001a01.cpp : Defines the entry point for the application.
 //
@@ -70,7 +70,7 @@ OS Build	19045.6466
 
 
 
-#include "framework.h"
+
 #include "Tony001a01.h"
 
 #include "GameText.h"
@@ -149,10 +149,9 @@ static void drawRoot(HDC dc, const std::vector<Node>& t, int x, int y)
     TextOutW(dc, x + 14, y - 8, s.c_str(), (int)s.size());
     SelectObject(dc, oldBrush);
     SelectObject(dc, oldPen);
-
 }
 
-
+// !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!! main window !!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
                      _In_opt_ HINSTANCE hPrevInstance,
                      _In_ LPWSTR    lpCmdLine,
