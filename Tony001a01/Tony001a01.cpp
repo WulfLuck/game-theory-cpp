@@ -5,6 +5,8 @@
 // B-Hermsdorf BlckGpuBxWin 
 
 /*
+ 
+20270102 1621 menu tab game 
 
 202612291433    game tree 
 
@@ -481,6 +483,24 @@ static std::wstring choosePlayersFile(HWND owner)
 }
 
 
+// Starts a fresh game: players, first mover, tree
+static void startGame(HWND hWnd)
+{
+    gTree.clear();
+    gPlayers.clear();
+    redraw(hWnd);                       // remove the old tree from the window
+
+    std::wstring file = choosePlayersFile(hWnd);
+    if (!file.empty()) gPlayers = readPlayersCsv(file);
+    if (gPlayers.size() < 2) gPlayers = askPlayers(hInst, hWnd);
+    if (gPlayers.empty()) return;
+
+    gTree = newTree(askFirstPlayer(hWnd));
+    buildNode(hWnd, 0);
+    redraw(hWnd);
+}
+
+
 //
 //   FUNCTION: InitInstance(HINSTANCE, int)
 //
@@ -511,7 +531,7 @@ BOOL InitInstance(HINSTANCE hInstance, int nCmdShow)
     UpdateWindow(hWnd);
 
     MessageBoxW(hWnd, kGreeting, szTitle, MB_OK | MB_ICONINFORMATION);  // 2. greeting  blocks until dismissed
-
+    /*
     std::wstring file = choosePlayersFile(hWnd);
     if (!file.empty()) gPlayers = readPlayersCsv(file);
     if (gPlayers.empty()) gPlayers = askPlayers(hInstance, hWnd);   // new players
@@ -526,7 +546,8 @@ BOOL InitInstance(HINSTANCE hInstance, int nCmdShow)
 
         InvalidateRect(hWnd, nullptr, TRUE);     // 5. repaint to show the root     asks Windows to repaint: WM_PAINT runs again
     }
-
+    */
+    startGame(hWnd);
     return TRUE;
 }
 
@@ -586,6 +607,10 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
                     buildNode(hWnd, 0);
                     redraw(hWnd);
                 }
+                break;
+
+            case ID_GAME_NEW:
+                startGame(hWnd);
                 break;
 
             case IDM_EXIT:
