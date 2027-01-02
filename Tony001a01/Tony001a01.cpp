@@ -483,6 +483,42 @@ static std::wstring choosePlayersFile(HWND owner)
 }
 
 
+// Reads the file, if any, of the last saved game
+static std::vector<Node> loadGame(const std::wstring& path);   // forward
+
+static void saveGame(HWND owner)
+{
+    if (gTree.empty()) {
+        MessageBoxW(owner, L"No game to save.", L"Save", MB_OK);
+        return;
+    }
+
+    wchar_t file[MAX_PATH] = L"game.csv";
+    OPENFILENAMEW ofn = {};
+    ofn.lStructSize = sizeof(ofn);
+    ofn.hwndOwner = owner;
+    ofn.lpstrFilter = L"CSV files\0*.csv\0All files\0*.*\0";
+    ofn.lpstrFile = file;
+    ofn.nMaxFile = MAX_PATH;
+    ofn.lpstrDefExt = L"csv";
+    ofn.Flags = OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST;
+    if (!GetSaveFileNameW(&ofn)) return;
+
+    std::wofstream out(file);
+    out.imbue(std::locale("C"));
+    out << L"id;parent;player;action;payoff0;payoff1;payoff2;payoff3\n";
+    for (int i = 0; i < (int)gTree.size(); ++i) {
+        const Node& n = gTree[i];
+        out << i << L';' << n.parent << L';' << (n.player < 0 ? -1 : n.player + 1)
+            << L';' << n.action << L';';
+        for (std::size_t k = 0; k < 4; ++k)
+            out << (k < n.payoff.size() ? n.payoff[k] : 0) << (k < 3 ? L';' : L'\n');
+    }
+    out.close();
+    MessageBoxW(owner, out ? L"Game saved." : L"Could not write the file.", L"Save", MB_OK);
+}
+
+
 // Starts a fresh game: players, first mover, tree
 static void startGame(HWND hWnd)
 {
@@ -611,6 +647,10 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 
             case ID_GAME_NEW:
                 startGame(hWnd);
+                break;
+
+            case ID_GAME_SAVE:
+                saveGame(hWnd);
                 break;
 
             case IDM_EXIT:
